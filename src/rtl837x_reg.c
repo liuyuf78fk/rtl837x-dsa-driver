@@ -174,7 +174,7 @@ int rtl837x_phy_write_c22(struct realtek_priv *priv, u16 phy, int regnum, u16 va
 }
 
 static int __rtl837x_phy_read_c45(struct realtek_priv *priv, int phy, int devad,
-			   int regnum, u16 *pval)
+				  int regnum, u16 *pval)
 {
 	int ret;
 	u32 tmp;
@@ -215,7 +215,7 @@ static int __rtl837x_phy_read_c45(struct realtek_priv *priv, int phy, int devad,
 }
 
 static int __rtl837x_phys_write_c45(struct realtek_priv *priv, u16 phy_mask, int devad,
-			     int regnum, u16 val)
+				    int regnum, u16 val)
 {
 	int ret;
 	u32 tmp;

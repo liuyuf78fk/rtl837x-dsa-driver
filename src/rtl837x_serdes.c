@@ -669,39 +669,39 @@ int rtl837x_serdes_ana_patch(struct realtek_priv *priv, u8 sds_idx, phy_interfac
 	case PHY_INTERFACE_MODE_10GBASER:
 		if (chip_ver == 0) {
 			an_patch = patch_an_10p3125g_a;
-			an_patch_len = sizeof(patch_an_10p3125g_a) / (sizeof(u16) * 3);
+			an_patch_len = ARRAY_SIZE(patch_an_10p3125g_a);
 		} else {
 			an_patch = patch_an_10p3125g_b;
-			an_patch_len = sizeof(patch_an_10p3125g_b) / (sizeof(u16) * 3);
+			an_patch_len = ARRAY_SIZE(patch_an_10p3125g_b);
 		}
 		break;
 	//HSGMII ?
 	case PHY_INTERFACE_MODE_2500BASEX:
 		if (chip_ver == 0) {
 			an_patch = patch_an_3p125g_a;
-			an_patch_len = sizeof(patch_an_3p125g_a) / (sizeof(u16) * 3);
+			an_patch_len = ARRAY_SIZE(patch_an_3p125g_a);
 		} else {
 			an_patch = patch_an_3p125g_b;
-			an_patch_len = sizeof(patch_an_3p125g_b) / (sizeof(u16) * 3);
+			an_patch_len = ARRAY_SIZE(patch_an_3p125g_b);
 		}
 		break;
 	case PHY_INTERFACE_MODE_SGMII:
 	case PHY_INTERFACE_MODE_1000BASEX:
 		if (chip_ver == 0) {
 			an_patch = patch_an_1p25g_a;
-			an_patch_len = sizeof(patch_an_1p25g_a) / (sizeof(u16) * 3);
+			an_patch_len = ARRAY_SIZE(patch_an_1p25g_a);
 		} else {
 			an_patch = patch_an_1p25g_b;
-			an_patch_len = sizeof(patch_an_1p25g_b) / (sizeof(u16) * 3);
+			an_patch_len = ARRAY_SIZE(patch_an_1p25g_b);
 		}
 		break;
 	case PHY_INTERFACE_MODE_100BASEX:
 		if (chip_ver == 0) {
 			an_patch = patch_an_125m_a;
-			an_patch_len = sizeof(patch_an_125m_a) / (sizeof(u16) * 3);
+			an_patch_len = ARRAY_SIZE(patch_an_125m_a);
 		} else {
 			an_patch = patch_an_125m_b;
-			an_patch_len = sizeof(patch_an_125m_b) / (sizeof(u16) * 3);
+			an_patch_len = ARRAY_SIZE(patch_an_125m_b);
 		}
 		break;
 	default:
@@ -728,7 +728,7 @@ int rtl837x_serdes_mac_patch(struct realtek_priv *priv, u8 sds_idx)
 {
 	int ret;
 
-	for (int i = 0; i < sizeof(patch_data_mac) / (sizeof(u16) * 3); i++) {
+	for (int i = 0; i < ARRAY_SIZE(patch_data_mac); i++) {
 		ret = rtl837x_sds_reg_write(priv, sds_idx, patch_data_mac[i][0],
 					    patch_data_mac[i][1],
 					    patch_data_mac[i][2]);
