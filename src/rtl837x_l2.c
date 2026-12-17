@@ -3,8 +3,6 @@
  *
  * Copyright (C) 2025 StarField Xu <air_jinkela@163.com>
  */
-#include <linux/version.h>
-
 #include "rtl837x.h"
 #include "rtl837x_l2.h"
 #include "rtl837x_table.h"

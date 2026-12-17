@@ -2,7 +2,6 @@
 /*
  * Copyright (C) 2025 StarField Xu <air_jinkela@163.com>
  */
-#include <linux/version.h>
 #include <linux/regmap.h>
 #include <linux/if_bridge.h>
 #include <linux/if_vlan.h>

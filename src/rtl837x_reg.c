@@ -10,7 +10,6 @@
 #include <linux/irqchip/chained_irq.h>
 #include <linux/of_irq.h>
 #include <linux/regmap.h>
-#include <linux/version.h>
 
 #include "rtl837x.h"
 
