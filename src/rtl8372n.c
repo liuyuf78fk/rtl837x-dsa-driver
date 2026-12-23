@@ -693,6 +693,7 @@ static int rtl8372n_clean_pvid(struct realtek_priv *priv, int port, u16 vid)
 	u32 configured_ports = 0;
 	struct dsa_port *dp;
 	u16 prev_pvid;
+	bool prev_pvid_enabled = chip_data->pvid_enabled[port];
 	int ret;
 
 	ret = rtl837x_vlan_port_get_pvid(priv, port, &prev_pvid);
@@ -755,6 +756,7 @@ undo_vlan_keep:
 	}
 
 	(void)rtl837x_vlan_port_set_pvid(priv, port, prev_pvid);
+	chip_data->pvid_enabled[port] = prev_pvid_enabled;
 
 undo_set_framefilter:
 	if (prev_accepted_frame != accepted_frame)
@@ -908,6 +910,8 @@ static int rtl8372n_sds_pcs_config(struct phylink_pcs *pcs, unsigned int neg_mod
 
 	ret = rtl837x_serdes_set_autoneg(priv, sds_idx,
 					 interface, advertising, neg_mode);
+	if (ret)
+		return ret;
 
 	ret = rtl837x_serdes_on(priv, sds_idx);
 	if (ret)
@@ -926,11 +930,15 @@ static int rtl8372n_sds_pcs_config(struct phylink_pcs *pcs, unsigned int neg_mod
 	case PHY_INTERFACE_MODE_USXGMII:
 	case PHY_INTERFACE_MODE_10GBASER:
 		dev_dbg(priv->dev, "[%s]Reset Serdes RX R\n", __func__);
-		rtl837x_serdes_reset_10G(priv, PORT_TO_SERDES_IDX(port));
+		ret = rtl837x_serdes_reset_10G(priv, PORT_TO_SERDES_IDX(port));
+		if (ret)
+			return ret;
 		break;
 	default:
 		dev_dbg(priv->dev, "[%s]Reset Serdes RX X\n", __func__);
-		rtl837x_serdes_reset_XSG(priv, PORT_TO_SERDES_IDX(port));
+		ret = rtl837x_serdes_reset_XSG(priv, PORT_TO_SERDES_IDX(port));
+		if (ret)
+			return ret;
 		break;
 	}
 
@@ -953,11 +961,15 @@ static void rtl8372n_sds_pcs_an_restart(struct phylink_pcs *pcs)
 {
 	struct rtl8372n_port *port_priv = container_of(pcs, struct rtl8372n_port, pcs);
 	struct realtek_priv *priv = port_priv->priv;
+	int ret;
 
 	dev_dbg(priv->dev, "[%s]PCS an restart serdes (%d)\n", __func__,
 		PORT_TO_SERDES_IDX(port_priv->index)
 		);
-	rtl837x_serdes_an_restart(priv, PORT_TO_SERDES_IDX(port_priv->index));
+	ret = rtl837x_serdes_an_restart(priv, PORT_TO_SERDES_IDX(port_priv->index));
+	if (ret)
+		dev_err(priv->dev, "Failed to restart SerDes %d AN: %d\n",
+			PORT_TO_SERDES_IDX(port_priv->index), ret);
 }
 
 static const struct phylink_pcs_ops rtl8372n_sds_pcs_ops = {
@@ -2289,7 +2301,8 @@ rtl8372n_port_fdb_del(struct dsa_switch *ds, int port,
 	if (db.type != DSA_DB_PORT && db.type != DSA_DB_BRIDGE)
 		return -EOPNOTSUPP;
 
-	if (dsa_fdb_present_in_other_db(ds, port, addr, vid, db))
+	if (dsa_port_is_cpu(dsa_to_port(ds, port)) &&
+	    dsa_fdb_present_in_other_db(ds, port, addr, vid, db))
 		return 0;
 
 	if (db.type == DSA_DB_BRIDGE && is_8021q_tag(priv->tag_proto)) {

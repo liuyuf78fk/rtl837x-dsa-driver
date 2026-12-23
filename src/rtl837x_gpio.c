@@ -324,7 +324,7 @@ static const struct gpio_chip rtl837x_gp = {
 	.direction_input = rtl837x_gpiochip_direction_input,
 	.direction_output = rtl837x_gpiochip_direction_output,
 	.can_sleep = true,
-	.ngpio = RTL837X_MAX_GPIO,
+	.ngpio = RTL837X_MAX_GPIO + 1,
 };
 
 int rtl837x_gpiochip_init(struct realtek_priv *priv)
