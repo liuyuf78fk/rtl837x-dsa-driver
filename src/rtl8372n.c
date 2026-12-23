@@ -395,10 +395,10 @@ enum rtl837x_port_feature {
 };
 
 struct rtl837x_chip_info {
-	const char *name;
-	u32 chip_model_id;
-	u32 chip_model_char1;
 	unsigned int port_feature[RTL837X_NUM_PORTS];
+	u32 chip_model_char1;
+	u32 chip_model_id;
+	const char *name;
 	bool is_support;
 };
 
@@ -406,13 +406,14 @@ struct rtl837x_chip_info {
 #define RTL8372N_STATS_INTERVAL_JIFFIES	(3 * HZ)
 
 struct rtl8372n_port {
+	spinlock_t stats_lock;		/* protects stats */
+	struct rtnl_link_stats64 stats;
+	struct delayed_work mib_work;
+
 	struct realtek_priv *priv;
 	struct phylink_pcs pcs;
 	bool have_pcs;
 	int index;
-	struct delayed_work mib_work;
-	spinlock_t stats_lock;		/* protects stats */
-	struct rtnl_link_stats64 stats;
 };
 
 struct rtl8372n {
@@ -689,11 +690,11 @@ static int rtl8372n_clean_pvid(struct realtek_priv *priv, int port, u16 vid)
 {
 	enum rtl837x_frame_ingress accepted_frame, prev_accepted_frame;
 	struct rtl8372n *chip_data = priv->chip_data;
+	bool prev_pvid_enabled = chip_data->pvid_enabled[port];
 	struct dsa_switch *ds = priv->ds;
 	u32 configured_ports = 0;
 	struct dsa_port *dp;
 	u16 prev_pvid;
-	bool prev_pvid_enabled = chip_data->pvid_enabled[port];
 	int ret;
 
 	ret = rtl837x_vlan_port_get_pvid(priv, port, &prev_pvid);
@@ -1096,9 +1097,9 @@ static const struct phylink_mac_ops rtl8372n_phylink_mac_ops = {
 static int of_extra_init(struct dsa_switch *ds)
 {
 	struct realtek_priv *priv = ds->priv;
+	int size, data_len, ret;
 	struct device_node *np = ds->dev->of_node;
 	const __be32 *list;
-	int size, data_len, ret;
 	u32 reg, mask, val;
 
 	list = of_get_property(np, "extra-init", &size);
@@ -1587,6 +1588,7 @@ static void rtl8372n_get_phy_stats(struct dsa_switch *ds, int port,
 static void rtl8372n_get_mac_stats(struct dsa_switch *ds, int port,
 				   struct ethtool_eth_mac_stats *mac_stats)
 {
+	struct realtek_priv *priv = ds->priv;
 	u64 cnt[RTL837X_MIB_END] = {
 		[RTL837X_MIB_ifOutOctets] = 1,
 		[RTL837X_MIB_ifOutMulticastPkts] = 1,
@@ -1604,8 +1606,6 @@ static void rtl8372n_get_mac_stats(struct dsa_switch *ds, int port,
 		[RTL837X_MIB_TxGoodCnt] = 1,
 		[RTL837X_MIB_RxGoodCnt] = 1,
 	};
-
-	struct realtek_priv *priv = ds->priv;
 	int ret;
 	int i;
 
@@ -2523,8 +2523,8 @@ static struct device_node *of_get_phy_node(struct device_node *dn)
 
 static struct device_node *of_phy_get_bus_node(struct device_node *dn)
 {
-	struct device_node *parent = of_get_parent(dn);
 	struct device_node *grandparent;
+	struct device_node *parent = of_get_parent(dn);
 
 	if (parent && of_node_name_eq(parent, "ethernet-phy-package")) {
 		grandparent = of_get_parent(parent);
@@ -2641,11 +2641,14 @@ out:
 
 static int rtl8372n_mdio_phy_read_c22(struct mii_bus *bus, int addr, int regnum)
 {
+	struct rtl8372n *chip_data;
 	struct realtek_priv *priv = bus->priv;
-	struct rtl8372n *chip_data = priv->chip_data;
-	int port = chip_data->mdio_addr_port[addr];
+	int port;
 	u16 val;
 	int ret;
+
+	chip_data = priv->chip_data;
+	port = chip_data->mdio_addr_port[addr];
 
 	if (port < 0)
 		return -ENODEV;
@@ -2659,9 +2662,12 @@ static int rtl8372n_mdio_phy_read_c22(struct mii_bus *bus, int addr, int regnum)
 
 static int rtl8372n_mdio_phy_write_c22(struct mii_bus *bus, int addr, int regnum, u16 val)
 {
+	struct rtl8372n *chip_data;
 	struct realtek_priv *priv = bus->priv;
-	struct rtl8372n *chip_data = priv->chip_data;
-	int port = chip_data->mdio_addr_port[addr];
+	int port;
+
+	chip_data = priv->chip_data;
+	port = chip_data->mdio_addr_port[addr];
 
 	if (port < 0)
 		return -ENODEV;
@@ -2671,11 +2677,14 @@ static int rtl8372n_mdio_phy_write_c22(struct mii_bus *bus, int addr, int regnum
 
 static int rtl8372n_mdio_phy_read_c45(struct mii_bus *bus, int addr, int devad, int regnum)
 {
+	struct rtl8372n *chip_data;
 	struct realtek_priv *priv = bus->priv;
-	struct rtl8372n *chip_data = priv->chip_data;
-	int port = chip_data->mdio_addr_port[addr];
+	int port;
 	u16 val;
 	int ret;
+
+	chip_data = priv->chip_data;
+	port = chip_data->mdio_addr_port[addr];
 
 	if (port < 0)
 		return -ENODEV;
@@ -2690,9 +2699,12 @@ static int rtl8372n_mdio_phy_read_c45(struct mii_bus *bus, int addr, int devad, 
 static int rtl8372n_mdio_phy_write_c45(struct mii_bus *bus, int addr, int devad,
 				       int regnum, u16 val)
 {
+	struct rtl8372n *chip_data;
 	struct realtek_priv *priv = bus->priv;
-	struct rtl8372n *chip_data = priv->chip_data;
-	int port = chip_data->mdio_addr_port[addr];
+	int port;
+
+	chip_data = priv->chip_data;
+	port = chip_data->mdio_addr_port[addr];
 
 	if (port < 0)
 		return -ENODEV;
@@ -2962,6 +2974,10 @@ static int rtl8372n_setup_port(struct realtek_priv *priv, int port)
 
 static void rtl8372n_stats_update(struct realtek_priv *priv, int port)
 {
+	struct rtnl_link_stats64 *stats;
+	struct rtl8372n *chip_data;
+	u64 cnt[RTL837X_MIB_END] = {};
+	struct rtl8372n_port *p;
 	static const int idx[] = {
 		RTL837X_MIB_ifInOctets,
 		RTL837X_MIB_ifOutOctets,
@@ -2979,12 +2995,12 @@ static void rtl8372n_stats_update(struct realtek_priv *priv, int port)
 		RTL837X_MIB_rx_etherStatsCRCAlignErrors,
 		RTL837X_MIB_dot3StatsLateCollisions,
 	};
-	struct rtl8372n *chip_data = priv->chip_data;
-	struct rtl8372n_port *p = &chip_data->ports[port];
-	struct rtnl_link_stats64 *stats = &p->stats;
-	u64 cnt[RTL837X_MIB_END] = {};
 	int ret = 0;
 	int i;
+
+	chip_data = priv->chip_data;
+	p = &chip_data->ports[port];
+	stats = &p->stats;
 
 	mutex_lock(&priv->mib_lock);
 	for (i = 0; i < ARRAY_SIZE(idx); i++) {
@@ -3042,9 +3058,12 @@ static void rtl8372n_stats_poll(struct work_struct *work)
 static void rtl8372n_get_stats64(struct dsa_switch *ds, int port,
 				 struct rtnl_link_stats64 *s)
 {
+	struct rtl8372n *chip_data;
 	struct realtek_priv *priv = ds->priv;
-	struct rtl8372n *chip_data = priv->chip_data;
-	struct rtl8372n_port *p = &chip_data->ports[port];
+	struct rtl8372n_port *p;
+
+	chip_data = priv->chip_data;
+	p = &chip_data->ports[port];
 
 	spin_lock(&p->stats_lock);
 	memcpy(s, &p->stats, sizeof(*s));
@@ -3053,9 +3072,11 @@ static void rtl8372n_get_stats64(struct dsa_switch *ds, int port,
 
 static void rtl8372n_stats_start(struct dsa_switch *ds)
 {
+	struct rtl8372n *chip_data;
 	struct realtek_priv *priv = ds->priv;
-	struct rtl8372n *chip_data = priv->chip_data;
 	struct dsa_port *dp;
+
+	chip_data = priv->chip_data;
 
 	/* priv and index are set in rtl8372n_setup_port() */
 	dsa_switch_for_each_available_port(dp, ds) {
@@ -3069,9 +3090,11 @@ static void rtl8372n_stats_start(struct dsa_switch *ds)
 
 static void rtl8372n_teardown(struct dsa_switch *ds)
 {
+	struct rtl8372n *chip_data;
 	struct realtek_priv *priv = ds->priv;
-	struct rtl8372n *chip_data = priv->chip_data;
 	struct dsa_port *dp;
+
+	chip_data = priv->chip_data;
 
 	dsa_switch_for_each_available_port(dp, ds)
 		cancel_delayed_work_sync(&chip_data->ports[dp->index].mib_work);
