@@ -289,13 +289,11 @@ int rtl837x_phy_write_c45(struct realtek_priv *priv, int phy, int devad,
 	return ret;
 }
 
-int rtl837x_sds_reg_read(struct realtek_priv *priv, u8 sds_idx, u16 sds_page,
-			 u16 sds_reg, u16 *pdata)
+static int __rtl837x_sds_reg_read(struct realtek_priv *priv, u8 sds_idx, u16 sds_page,
+				  u16 sds_reg, u16 *pdata)
 {
 	u32 val, tmp;
 	int ret;
-
-	mutex_lock(&priv->map_lock);
 
 	ret = regmap_read_poll_timeout(priv->map_nolock,
 				       RTL837X_SDS_INDIRECT_ACCESS_CMD_REG, tmp,
@@ -327,17 +325,26 @@ int rtl837x_sds_reg_read(struct realtek_priv *priv, u8 sds_idx, u16 sds_page,
 
 	*pdata = val & 0xFFFF;
 out:
-	mutex_unlock(&priv->map_lock);
 	return ret;
 }
 
-int rtl837x_sds_reg_write(struct realtek_priv *priv, u8 sds_idx, u16 sds_page,
-			  u16 sds_reg, u16 data)
+int rtl837x_sds_reg_read(struct realtek_priv *priv, u8 sds_idx, u16 sds_page,
+			 u16 sds_reg, u16 *pdata)
+{
+	int ret;
+
+	mutex_lock(&priv->map_lock);
+	ret = __rtl837x_sds_reg_read(priv, sds_idx, sds_page, sds_reg, pdata);
+	mutex_unlock(&priv->map_lock);
+
+	return ret;
+}
+
+static int __rtl837x_sds_reg_write(struct realtek_priv *priv, u8 sds_idx, u16 sds_page,
+				   u16 sds_reg, u16 data)
 {
 	int ret;
 	u32 tmp;
-
-	mutex_lock(&priv->map_lock);
 
 	ret = regmap_read_poll_timeout(priv->map_nolock,
 				       RTL837X_SDS_INDIRECT_ACCESS_CMD_REG, tmp,
@@ -368,7 +375,18 @@ int rtl837x_sds_reg_write(struct realtek_priv *priv, u8 sds_idx, u16 sds_page,
 		goto out;
 
 out:
+	return ret;
+}
+
+int rtl837x_sds_reg_write(struct realtek_priv *priv, u8 sds_idx, u16 sds_page,
+			  u16 sds_reg, u16 data)
+{
+	int ret;
+
+	mutex_lock(&priv->map_lock);
+	ret = __rtl837x_sds_reg_write(priv, sds_idx, sds_page, sds_reg, data);
 	mutex_unlock(&priv->map_lock);
+
 	return ret;
 }
 
@@ -392,12 +410,14 @@ int rtl837x_sds_reg_bits_write(struct realtek_priv *priv, u8 sds_idx,
 	int ret;
 	u16 val;
 
-	ret = rtl837x_sds_reg_read(priv, sds_idx, sds_page, sds_reg, &val);
-	if (ret)
-		return ret;
+	mutex_lock(&priv->map_lock);
+	ret = __rtl837x_sds_reg_read(priv, sds_idx, sds_page, sds_reg, &val);
+	if (!ret) {
+		val &= ~mask;
+		val |= (data << __ffs(mask)) & mask;
+		ret = __rtl837x_sds_reg_write(priv, sds_idx, sds_page, sds_reg, val);
+	}
+	mutex_unlock(&priv->map_lock);
 
-	val &= ~mask;
-	val |= (data << __ffs(mask)) & mask;
-
-	return rtl837x_sds_reg_write(priv, sds_idx, sds_page, sds_reg, val);
+	return ret;
 }

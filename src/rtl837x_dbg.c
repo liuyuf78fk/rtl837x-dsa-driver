@@ -267,7 +267,7 @@ ssize_t MAKE_WRITE_FUNCNAME(phyreg_mmd)(struct file *filep, const char __user *u
 			kfree(buf);
 			return -EFAULT;
 		}
-		if (port > 9) {
+		if (port >= 9) {
 			kfree(buf);
 			return -EFAULT;
 		}
@@ -277,7 +277,7 @@ ssize_t MAKE_WRITE_FUNCNAME(phyreg_mmd)(struct file *filep, const char __user *u
 			kfree(buf);
 			return -EFAULT;
 		}
-		if (port > 9) {
+		if (port >= 9) {
 			kfree(buf);
 			return -EFAULT;
 		}
@@ -317,7 +317,7 @@ ssize_t MAKE_WRITE_FUNCNAME(phyreg_mii)(struct file *filep, const char __user *u
 			kfree(buf);
 			return -EFAULT;
 		}
-		if (port > 9) {
+		if (port >= 9) {
 			kfree(buf);
 			return -EFAULT;
 		}
@@ -327,7 +327,7 @@ ssize_t MAKE_WRITE_FUNCNAME(phyreg_mii)(struct file *filep, const char __user *u
 			kfree(buf);
 			return -EFAULT;
 		}
-		if (port > 9) {
+		if (port >= 9) {
 			kfree(buf);
 			return -EFAULT;
 		}
@@ -364,7 +364,7 @@ ssize_t MAKE_WRITE_FUNCNAME(phyreg_ocp)(struct file *filep, const char __user *u
 			kfree(buf);
 			return -EFAULT;
 		}
-		if (port > 9) {
+		if (port >= 9) {
 			kfree(buf);
 			return -EFAULT;
 		}
@@ -374,7 +374,7 @@ ssize_t MAKE_WRITE_FUNCNAME(phyreg_ocp)(struct file *filep, const char __user *u
 			kfree(buf);
 			return -EFAULT;
 		}
-		if (port > 9) {
+		if (port >= 9) {
 			kfree(buf);
 			return -EFAULT;
 		}

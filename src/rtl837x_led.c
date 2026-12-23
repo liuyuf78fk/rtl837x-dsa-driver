@@ -505,7 +505,7 @@ static int rtl837x_parse_port_leds(struct realtek_priv *priv,
 	u32 led_id, led_index, led_pin;
 	enum led_default_state state;
 	struct rtl837x_led *port_led;
-	struct fwnode_handle *led = NULL, *leds = NULL;
+	struct fwnode_handle *leds = NULL;
 	int ret;
 
 	leds = fwnode_get_named_child_node(port, "leds");
@@ -515,7 +515,7 @@ static int rtl837x_parse_port_leds(struct realtek_priv *priv,
 		return 0;
 	}
 
-	fwnode_for_each_child_node(leds, led) {
+	fwnode_for_each_child_node_scoped(leds, led) {
 		if (fwnode_property_read_u32(led, "reg", &led_id))
 			continue;
 
@@ -587,7 +587,6 @@ static int rtl837x_parse_port_leds(struct realtek_priv *priv,
 						 priv->bus->id, port_num, led_id
 						);
 		if (!init_data.devicename) {
-			fwnode_handle_put(led);
 			fwnode_handle_put(leds);
 			return -ENOMEM;
 		}
@@ -605,7 +604,7 @@ static int rtl837x_parse_port_leds(struct realtek_priv *priv,
 
 int rtl837x_set_led(struct realtek_priv *priv)
 {
-	struct fwnode_handle *ports, *port;
+	struct fwnode_handle *ports;
 	int port_num;
 	int ret;
 
@@ -618,13 +617,12 @@ int rtl837x_set_led(struct realtek_priv *priv)
 		return 0;
 	}
 
-	fwnode_for_each_child_node(ports, port) {
+	fwnode_for_each_child_node_scoped(ports, port) {
 		if (fwnode_property_read_u32(port, "reg", &port_num))
 			continue;
 
 		ret = rtl837x_parse_port_leds(priv, port, port_num);
 		if (ret) {
-			fwnode_handle_put(port);
 			fwnode_handle_put(ports);
 			return ret;
 		}

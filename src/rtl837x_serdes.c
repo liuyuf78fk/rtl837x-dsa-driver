@@ -6,7 +6,7 @@
 #include "rtl837x_serdes.h"
 
 /*
- * Chip version. The release id field is only valid while the EN field is
+ * Chip version. The release VID field is only valid while the EN field is
  * armed (0xa), so reading it requires a write-read-write sequence.
  */
 #define RTL837X_CHIP_VER_REG                  0xC
@@ -14,7 +14,6 @@
 #define   RTL837X_CHIP_VER_MCID_MASK          GENMASK(27, 24)
 #define   RTL837X_CHIP_VER_BO_CHIP_MODE_MASK  GENMASK(23, 20)
 #define   RTL837X_CHIP_VER_EN_MASK            GENMASK(19, 16)
-#define   RTL837X_CHIP_VER_RELEASE_ID_MASK    GENMASK(15, 0)
 
 /*
  * Internal SerDes configuration. SDS0 feeds MAC3 and SDS1 feeds MAC8; each
@@ -352,15 +351,10 @@ static const u16 patch_data_mac[][3] = {
 	{PAGE_TGR_PRO_0, 0x0003, 0xC45C}, {PAGE_TGR_PRO_0, 0x001F, 0x2100}
 };
 
-static const u16 patch_data_phy[][3] = {
-	{PAGE_TGR_PRO_0, 0x0012, 0x5078}, {PAGE_TGR_PRO_0, 0x0003, 0xc45c},
-	{PAGE_TGR_PRO_0, 0x001E, 0x000C}, {PAGE_TGR_PRO_0, 0x001F, 0x2100}
-};
-
 /* TODO: save in chip private data struct on detect */
 static int rtl837x_get_chip_ver(struct realtek_priv *priv, u16 *chip_ver)
 {
-	int ret;
+	int ret, ret_disarm;
 	u32 tmp;
 
 	ret = rtl837x_reg_bits_write(priv, RTL837X_CHIP_VER_REG,
@@ -369,13 +363,15 @@ static int rtl837x_get_chip_ver(struct realtek_priv *priv, u16 *chip_ver)
 		return ret;
 	ret = rtl837x_reg_bits_read(priv, RTL837X_CHIP_VER_REG,
 				    RTL837X_CHIP_VER_RELEASE_VID_MASK, &tmp);
-	if (ret)
-		return ret;
-	ret = rtl837x_reg_bits_write(priv, RTL837X_CHIP_VER_REG,
-				     RTL837X_CHIP_VER_EN_MASK, 0);
+	if (!ret)
+		*chip_ver = tmp;
 
-	*chip_ver = tmp;
-	return 0;
+	ret_disarm = rtl837x_reg_bits_write(priv, RTL837X_CHIP_VER_REG,
+					    RTL837X_CHIP_VER_EN_MASK, 0);
+	if (!ret)
+		ret = ret_disarm;
+
+	return ret;
 }
 
 int rtl837x_serdes_pnswap_rx(struct realtek_priv *priv, u8 sds_idx, bool enable)

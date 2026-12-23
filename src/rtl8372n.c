@@ -1098,7 +1098,7 @@ static int of_extra_init(struct dsa_switch *ds)
 	struct realtek_priv *priv = ds->priv;
 	struct device_node *np = ds->dev->of_node;
 	const __be32 *list;
-	int size, data_len;
+	int size, data_len, ret;
 	u32 reg, mask, val;
 
 	list = of_get_property(np, "extra-init", &size);
@@ -1115,7 +1115,9 @@ static int of_extra_init(struct dsa_switch *ds)
 		list++;
 		dev_dbg(ds->dev, "[%s] reg:0x%04X mask:0x%08X val:0x%08X\n",
 			__func__, reg, mask, val);
-		rtl837x_reg_bits_write(priv, reg, mask, val);
+		ret = rtl837x_reg_bits_write(priv, reg, mask, val);
+		if (ret)
+			return ret;
 	}
 	return 0;
 }
@@ -2501,7 +2503,7 @@ static void rtl8372n_port_stp_state_set(struct dsa_switch *ds, int port, u8 stat
 	}
 
 	/* Set the same status for the port on all the FIDs */
-	for (int i = 0; i < RTL837x_FIDMAX; i++) {
+	for (int i = 0; i <= RTL837x_FIDMAX; i++) {
 		rtl837x_reg_bits_write(priv, RTL837X_MSTI_CTRL_REG(i),
 				       RTL837X_MSTI_CTRL_PORT_STATE_MASK(port), val
 				);
@@ -2701,7 +2703,6 @@ static int rtl8372n_mdio_phy_write_c45(struct mii_bus *bus, int addr, int devad,
 static int rtl8372n_setup_mdio(struct realtek_priv *priv)
 {
 	struct device_node *mdio_dn;
-	struct dsa_switch *ds = priv->ds;
 	struct mii_bus *bus;
 	static int idx;
 	int ret = 0;
@@ -2723,9 +2724,6 @@ static int rtl8372n_setup_mdio(struct realtek_priv *priv)
 		ret = -ENOMEM;
 		goto out;
 	}
-
-	if (!mdio_dn)
-		ds->user_mii_bus = bus;
 
 	bus->priv = priv;
 	bus->name = KBUILD_MODNAME "-mdio";
@@ -3082,13 +3080,10 @@ static void rtl8372n_teardown(struct dsa_switch *ds)
 // TODO: init chip based on rtl837x_chip_info
 static int rtl8372n_setup(struct dsa_switch *ds)
 {
-	struct rtl8372n *chip_data;
 	struct realtek_priv *priv = ds->priv;
 	struct dsa_port *dp;
 	int cpu_dp_cnt = 0;
 	int ret;
-
-	chip_data = priv->chip_data;
 
 	dsa_switch_for_each_port(dp, ds) {
 		if (dsa_port_is_dsa(dp)) {
@@ -3119,17 +3114,21 @@ static int rtl8372n_setup(struct dsa_switch *ds)
 	}
 
 	//#cfg_FWD_INVLD_MAC_CTRL_EN,cfg_FWD_UNKN_OPCODE_EN
-	rtl837x_reg_bits_write(priv, RTL837X_MAC_L2_GLOBAL_CTRL_REG,
-			       RTL837X_MAC_L2_GLOBAL_CTRL_FWD_UNKN_OPCODE_EN_MASK |
-			       RTL837X_MAC_L2_GLOBAL_CTRL_FWD_INVLD_MAC_EN_MASK,
-			       0b11);
+	ret = rtl837x_reg_bits_write(priv, RTL837X_MAC_L2_GLOBAL_CTRL_REG,
+				     RTL837X_MAC_L2_GLOBAL_CTRL_FWD_UNKN_OPCODE_EN_MASK |
+				     RTL837X_MAC_L2_GLOBAL_CTRL_FWD_INVLD_MAC_EN_MASK,
+				     0b11);
+	if (ret)
+		return ret;
 
 	/* Set RS_LINK_FAULT_INDI_OFF to disable the link fault flag, which
 	 * resolves a DSC expansion issue on port4-port7 link down.
 	 */
-	rtl837x_reg_bits_write(priv, RTL837X_RS_LAYER_CONFIG_REG,
-			       RTL837X_RS_LAYER_CONFIG_RS_LINK_FAULT_INDI_OFF_MASK,
-			       1);
+	ret = rtl837x_reg_bits_write(priv, RTL837X_RS_LAYER_CONFIG_REG,
+				     RTL837X_RS_LAYER_CONFIG_RS_LINK_FAULT_INDI_OFF_MASK,
+				     1);
+	if (ret)
+		return ret;
 
 	ret = rtl8372n_of_setup_phy_and_serdes(priv);
 	if (ret)
@@ -3137,15 +3136,18 @@ static int rtl8372n_setup(struct dsa_switch *ds)
 
 	msleep(20);
 
-	of_extra_init(ds);
+	ret = of_extra_init(ds);
+	if (ret)
+		return ret;
 
 	// enable SMI0/1/2 MDC clock output
-	rtl837x_reg_bits_write(priv, RTL837X_SMI_CTRL_REG,
-			       RTL837X_SMI_CTRL_SMI0_MDC_EN_MASK |
-			  RTL837X_SMI_CTRL_SMI1_MDC_EN_MASK |
-			  RTL837X_SMI_CTRL_SMI2_MDC_EN_MASK,
-			 0xffffffff
-			);
+	ret = rtl837x_reg_bits_write(priv, RTL837X_SMI_CTRL_REG,
+				     RTL837X_SMI_CTRL_SMI0_MDC_EN_MASK |
+				     RTL837X_SMI_CTRL_SMI1_MDC_EN_MASK |
+				     RTL837X_SMI_CTRL_SMI2_MDC_EN_MASK,
+				     0xffffffff);
+	if (ret)
+		return ret;
 
 	dsa_switch_for_each_port(dp, ds) {
 		ret = rtl8372n_setup_port(priv, dp->index);

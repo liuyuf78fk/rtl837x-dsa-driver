@@ -242,9 +242,13 @@ static int rtl837x_mdio_probe(struct mdio_device *mdiodev)
 	}
 #endif /* CONFIG_GPIOLIB */
 
-	rtl837x_set_led(priv);
+	ret = rtl837x_set_led(priv);
+	if (ret)
+		dev_warn(priv->dev, "Failed to register LEDs: %d\n", ret);
 
-	rtl837x_debug_proc_init(priv);
+	ret = rtl837x_debug_proc_init(priv);
+	if (ret)
+		dev_warn(priv->dev, "Failed to init debugfs: %d\n", ret);
 
 	return 0;
 }
